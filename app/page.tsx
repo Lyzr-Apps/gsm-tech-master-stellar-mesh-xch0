@@ -3,37 +3,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { callAIAgent } from '@/lib/aiAgent'
 import { copyToClipboard } from '@/lib/clipboard'
-import { Badge } from '@/components/ui/badge'
-import { Switch } from '@/components/ui/switch'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { VscTerminal, VscSend, VscCopy, VscCheck, VscWarning, VscInfo, VscChevronDown, VscChevronUp, VscCircleFilled, VscLoading } from 'react-icons/vsc'
-import { FiSmartphone, FiCpu, FiShield, FiAlertTriangle, FiUser, FiActivity } from 'react-icons/fi'
+import { FiSmartphone, FiCpu, FiShield, FiAlertTriangle, FiUser, FiActivity, FiSend, FiCopy, FiCheck, FiRefreshCw, FiChevronDown, FiChevronUp, FiLoader, FiMessageCircle, FiAlertOctagon, FiInfo, FiZap } from 'react-icons/fi'
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const AGENT_ID = '699c6cf73aff77bf1a4ebda3'
 const AGENT_NAME = 'GSM-Tech Master Agent'
-
-const THEME_VARS = {
-  '--background': '30 20% 3%',
-  '--foreground': '40 100% 50%',
-  '--card': '30 18% 5%',
-  '--card-foreground': '40 100% 50%',
-  '--primary': '40 100% 45%',
-  '--primary-foreground': '30 20% 3%',
-  '--secondary': '35 25% 10%',
-  '--secondary-foreground': '40 90% 55%',
-  '--accent': '35 100% 40%',
-  '--accent-foreground': '30 20% 3%',
-  '--destructive': '0 100% 50%',
-  '--muted': '35 20% 12%',
-  '--muted-foreground': '40 60% 35%',
-  '--border': '40 50% 20%',
-  '--input': '35 30% 15%',
-  '--ring': '40 100% 45%',
-  '--popover': '30 15% 7%',
-  '--radius': '0rem',
-} as React.CSSProperties
 
 const WELCOME_MESSAGE = `Welcome to GSM-Tech Master. I'm your professional mobile software repair specialist with 15+ years of hands-on experience in GSM technology.
 
@@ -52,9 +27,9 @@ To get started, please provide:
 
 const QUICK_ACTIONS = [
   { label: 'Check IMEI (*#06#)', message: 'How do I check the IMEI on my device using *#06#? What information will it show?' },
-  { label: 'Enter Download Mode', message: 'How do I enter Download Mode (Odin mode) on my Samsung device?' },
-  { label: 'Enter Recovery Mode', message: 'How do I enter Recovery Mode on my Android device?' },
-  { label: 'FRP Bypass Guide', message: 'I need help with FRP bypass on my device after a factory reset.' },
+  { label: 'Download Mode', message: 'How do I enter Download Mode (Odin mode) on my Samsung device?' },
+  { label: 'Recovery Mode', message: 'How do I enter Recovery Mode on my Android device?' },
+  { label: 'FRP Bypass', message: 'I need help with FRP bypass on my device after a factory reset.' },
   { label: 'Fix Bootloop', message: 'My device is stuck in a bootloop. How can I fix it?' },
 ]
 
@@ -190,6 +165,33 @@ interface ChatMessage {
   error?: boolean
 }
 
+// ─── Colors ──────────────────────────────────────────────────────────────────
+
+const C = {
+  bg: '#0a0a0f',
+  surface: '#12121a',
+  surfaceElevated: '#1a1a2e',
+  primary: '#6366f1',
+  primaryHover: '#818cf8',
+  primaryMuted: '#6366f120',
+  textPrimary: '#e2e8f0',
+  textSecondary: '#94a3b8',
+  textMuted: '#64748b',
+  userBubble: '#6366f1',
+  userBubbleText: '#ffffff',
+  agentBubble: '#1e1e2e',
+  agentBubbleBorder: '#2a2a3e',
+  border: '#1e293b',
+  inputBg: '#12121a',
+  inputBorder: '#2a2a3e',
+  inputFocus: '#6366f1',
+  success: '#22c55e',
+  warning: '#f59e0b',
+  danger: '#ef4444',
+  codeBlockBg: '#0d0d14',
+  codeBlockBorder: '#1e293b',
+}
+
 // ─── Utility: Safe JSON parse ────────────────────────────────────────────────
 
 function safeJsonParse(value: unknown): unknown {
@@ -223,17 +225,15 @@ function extractAgentData(result: Record<string, unknown> | undefined): AgentDat
 // ─── Markdown Renderer ──────────────────────────────────────────────────────
 
 function formatInline(text: string): React.ReactNode {
-  // Handle **bold**, `code`, and regular text
   const parts: React.ReactNode[] = []
   let remaining = text
   let keyIdx = 0
 
   while (remaining.length > 0) {
-    // Check for inline code first
     const codeMatch = remaining.match(/^`([^`]+)`/)
     if (codeMatch) {
       parts.push(
-        <code key={keyIdx++} className="px-1.5 py-0.5 text-xs font-mono rounded-none" style={{ backgroundColor: 'hsl(35 30% 15%)', color: 'hsl(40 100% 60%)' }}>
+        <code key={keyIdx++} className="px-1.5 py-0.5 text-xs font-mono rounded" style={{ backgroundColor: C.codeBlockBg, color: C.primaryHover, border: `1px solid ${C.codeBlockBorder}` }}>
           {codeMatch[1]}
         </code>
       )
@@ -241,15 +241,13 @@ function formatInline(text: string): React.ReactNode {
       continue
     }
 
-    // Check for bold
     const boldMatch = remaining.match(/^\*\*([^*]+)\*\*/)
     if (boldMatch) {
-      parts.push(<strong key={keyIdx++} className="font-bold" style={{ color: 'hsl(40 100% 55%)' }}>{boldMatch[1]}</strong>)
+      parts.push(<strong key={keyIdx++} className="font-semibold" style={{ color: C.textPrimary }}>{boldMatch[1]}</strong>)
       remaining = remaining.slice(boldMatch[0].length)
       continue
     }
 
-    // Check for italic
     const italicMatch = remaining.match(/^\*([^*]+)\*/)
     if (italicMatch) {
       parts.push(<em key={keyIdx++} className="italic">{italicMatch[1]}</em>)
@@ -257,7 +255,6 @@ function formatInline(text: string): React.ReactNode {
       continue
     }
 
-    // Regular character
     const nextSpecial = remaining.search(/[`*]/)
     if (nextSpecial === -1) {
       parts.push(remaining)
@@ -288,16 +285,16 @@ function CopyButton({ text }: { text: string }) {
   return (
     <button
       onClick={handleCopy}
-      className="flex items-center gap-1 px-2 py-1 text-xs font-mono tracking-wider transition-colors"
+      className="flex items-center gap-1 px-2 py-1 text-xs font-sans transition-colors rounded"
       style={{
-        color: copied ? 'hsl(120 60% 50%)' : 'hsl(40 60% 35%)',
+        color: copied ? C.success : C.textMuted,
         backgroundColor: 'transparent',
         border: 'none',
         cursor: 'pointer',
       }}
       title="Copy to clipboard"
     >
-      {copied ? <VscCheck className="w-3 h-3" /> : <VscCopy className="w-3 h-3" />}
+      {copied ? <FiCheck className="w-3 h-3" /> : <FiCopy className="w-3 h-3" />}
       {copied ? 'Copied' : 'Copy'}
     </button>
   )
@@ -322,16 +319,16 @@ function renderMarkdown(text: string): React.ReactNode {
         codeLines.push(lines[i])
         i++
       }
-      i++ // skip closing ```
+      i++
       const codeContent = codeLines.join('\n')
       elements.push(
-        <div key={`code-${i}`} className="my-2 rounded-none border" style={{ borderColor: 'hsl(40 50% 20%)', backgroundColor: 'hsl(30 20% 3%)' }}>
-          <div className="flex items-center justify-between px-3 py-1.5 border-b" style={{ borderColor: 'hsl(40 50% 20%)', backgroundColor: 'hsl(35 25% 10%)' }}>
-            <span className="text-xs font-mono tracking-wider" style={{ color: 'hsl(40 60% 35%)' }}>{lang || 'terminal'}</span>
+        <div key={`code-${i}`} className="my-3 rounded-lg overflow-hidden" style={{ border: `1px solid ${C.codeBlockBorder}`, backgroundColor: C.codeBlockBg }}>
+          <div className="flex items-center justify-between px-4 py-2" style={{ borderBottom: `1px solid ${C.codeBlockBorder}`, backgroundColor: C.surface }}>
+            <span className="text-xs font-mono" style={{ color: C.textMuted }}>{lang || 'code'}</span>
             <CopyButton text={codeContent} />
           </div>
-          <pre className="p-3 overflow-x-auto">
-            <code className="text-xs font-mono leading-relaxed tracking-wider" style={{ color: 'hsl(40 90% 55%)' }}>
+          <pre className="p-4 overflow-x-auto">
+            <code className="text-xs font-mono leading-relaxed" style={{ color: C.textSecondary }}>
               {codeContent}
             </code>
           </pre>
@@ -347,14 +344,14 @@ function renderMarkdown(text: string): React.ReactNode {
       elements.push(
         <div
           key={`quote-${i}`}
-          className="my-2 px-3 py-2 border-l-2 flex items-start gap-2"
+          className="my-3 px-4 py-3 rounded-lg flex items-start gap-2.5"
           style={{
-            borderColor: isWarning ? 'hsl(0 100% 50%)' : 'hsl(40 100% 45%)',
-            backgroundColor: isWarning ? 'hsla(0, 100%, 50%, 0.08)' : 'hsla(40, 100%, 45%, 0.05)',
+            borderLeft: `3px solid ${isWarning ? C.danger : C.warning}`,
+            backgroundColor: isWarning ? `${C.danger}10` : `${C.warning}10`,
           }}
         >
-          {isWarning && <VscWarning className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: 'hsl(0 100% 50%)' }} />}
-          <span className="text-xs font-mono tracking-wider" style={{ color: isWarning ? 'hsl(0 80% 60%)' : 'hsl(40 80% 50%)' }}>
+          {isWarning && <FiAlertOctagon className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: C.danger }} />}
+          <span className="text-sm font-sans" style={{ color: isWarning ? '#fca5a5' : '#fde68a' }}>
             {formatInline(quoteText)}
           </span>
         </div>
@@ -366,8 +363,8 @@ function renderMarkdown(text: string): React.ReactNode {
     // Headers
     if (line.startsWith('### ')) {
       elements.push(
-        <h4 key={`h4-${i}`} className="font-bold text-xs mt-4 mb-1 font-mono tracking-wider uppercase" style={{ color: 'hsl(40 100% 50%)' }}>
-          {'// '}{line.slice(4)}
+        <h4 key={`h4-${i}`} className="font-semibold text-sm mt-4 mb-1.5 font-sans" style={{ color: C.textPrimary }}>
+          {line.slice(4)}
         </h4>
       )
       i++
@@ -375,7 +372,7 @@ function renderMarkdown(text: string): React.ReactNode {
     }
     if (line.startsWith('## ')) {
       elements.push(
-        <h3 key={`h3-${i}`} className="font-bold text-sm mt-4 mb-1.5 font-mono tracking-wider uppercase border-b pb-1" style={{ color: 'hsl(40 100% 50%)', borderColor: 'hsl(40 50% 20%)' }}>
+        <h3 key={`h3-${i}`} className="font-semibold text-base mt-5 mb-2 font-sans pb-1.5" style={{ color: C.textPrimary, borderBottom: `1px solid ${C.border}` }}>
           {line.slice(3)}
         </h3>
       )
@@ -384,7 +381,7 @@ function renderMarkdown(text: string): React.ReactNode {
     }
     if (line.startsWith('# ')) {
       elements.push(
-        <h2 key={`h2-${i}`} className="font-bold text-base mt-4 mb-2 font-mono tracking-wider uppercase" style={{ color: 'hsl(40 100% 55%)' }}>
+        <h2 key={`h2-${i}`} className="font-bold text-lg mt-5 mb-2 font-sans" style={{ color: C.textPrimary }}>
           {line.slice(2)}
         </h2>
       )
@@ -395,9 +392,9 @@ function renderMarkdown(text: string): React.ReactNode {
     // Numbered list
     if (/^\d+\.\s/.test(line)) {
       elements.push(
-        <div key={`ol-${i}`} className="ml-4 flex gap-2 text-xs font-mono tracking-wider my-0.5">
-          <span style={{ color: 'hsl(40 100% 45%)' }}>{line.match(/^\d+/)?.[0]}.</span>
-          <span style={{ color: 'hsl(40 80% 45%)' }}>{formatInline(line.replace(/^\d+\.\s/, ''))}</span>
+        <div key={`ol-${i}`} className="ml-4 flex gap-2 text-sm font-sans my-0.5">
+          <span className="flex-shrink-0" style={{ color: C.primary }}>{line.match(/^\d+/)?.[0]}.</span>
+          <span style={{ color: C.textSecondary }}>{formatInline(line.replace(/^\d+\.\s/, ''))}</span>
         </div>
       )
       i++
@@ -409,9 +406,9 @@ function renderMarkdown(text: string): React.ReactNode {
       const indent = line.search(/\S/)
       const content = line.trim().slice(2)
       elements.push(
-        <div key={`ul-${i}`} className="flex gap-2 text-xs font-mono tracking-wider my-0.5" style={{ marginLeft: `${Math.max(16, indent * 8)}px` }}>
-          <span style={{ color: 'hsl(40 100% 45%)' }}>{'>'}</span>
-          <span style={{ color: 'hsl(40 80% 45%)' }}>{formatInline(content)}</span>
+        <div key={`ul-${i}`} className="flex gap-2 text-sm font-sans my-0.5" style={{ marginLeft: `${Math.max(16, indent * 8)}px` }}>
+          <span className="flex-shrink-0 mt-2" style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: C.primary }} />
+          <span style={{ color: C.textSecondary }}>{formatInline(content)}</span>
         </div>
       )
       i++
@@ -420,14 +417,14 @@ function renderMarkdown(text: string): React.ReactNode {
 
     // Empty line
     if (!line.trim()) {
-      elements.push(<div key={`empty-${i}`} className="h-1.5" />)
+      elements.push(<div key={`empty-${i}`} className="h-2" />)
       i++
       continue
     }
 
     // Regular paragraph
     elements.push(
-      <p key={`p-${i}`} className="text-xs font-mono tracking-wider leading-relaxed my-0.5" style={{ color: 'hsl(40 80% 45%)' }}>
+      <p key={`p-${i}`} className="text-sm font-sans leading-relaxed my-0.5" style={{ color: C.textSecondary }}>
         {formatInline(line)}
       </p>
     )
@@ -441,37 +438,38 @@ function renderMarkdown(text: string): React.ReactNode {
 
 function RiskBadge({ level }: { level: string }) {
   const normalized = (level || 'N/A').trim()
-  let bgColor = 'hsl(35 25% 10%)'
-  let textColor = 'hsl(40 60% 35%)'
-  let borderColor = 'hsl(40 50% 20%)'
-  let icon = <VscInfo className="w-3 h-3" />
-
-  if (normalized === 'Low') {
-    bgColor = 'hsla(80, 60%, 30%, 0.2)'
-    textColor = 'hsl(80 60% 45%)'
-    borderColor = 'hsl(80 40% 30%)'
-    icon = <FiShield className="w-3 h-3" />
-  } else if (normalized === 'Medium') {
-    bgColor = 'hsla(40, 80%, 40%, 0.15)'
-    textColor = 'hsl(40 90% 50%)'
-    borderColor = 'hsl(40 70% 35%)'
-    icon = <FiAlertTriangle className="w-3 h-3" />
-  } else if (normalized === 'High') {
-    bgColor = 'hsla(0, 80%, 45%, 0.2)'
-    textColor = 'hsl(0 80% 55%)'
-    borderColor = 'hsl(0 60% 35%)'
-    icon = <VscWarning className="w-3 h-3" />
-  }
 
   if (normalized === 'N/A') return null
 
+  let bgColor = C.primaryMuted
+  let textColor = C.textSecondary
+  let borderColor = C.border
+  let icon = <FiInfo className="w-3 h-3" />
+
+  if (normalized === 'Low') {
+    bgColor = `${C.success}18`
+    textColor = C.success
+    borderColor = `${C.success}40`
+    icon = <FiShield className="w-3 h-3" />
+  } else if (normalized === 'Medium') {
+    bgColor = `${C.warning}18`
+    textColor = C.warning
+    borderColor = `${C.warning}40`
+    icon = <FiAlertTriangle className="w-3 h-3" />
+  } else if (normalized === 'High') {
+    bgColor = `${C.danger}18`
+    textColor = C.danger
+    borderColor = `${C.danger}40`
+    icon = <FiAlertOctagon className="w-3 h-3" />
+  }
+
   return (
     <span
-      className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-mono tracking-wider rounded-none border"
-      style={{ backgroundColor: bgColor, color: textColor, borderColor }}
+      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-sans font-medium rounded-full"
+      style={{ backgroundColor: bgColor, color: textColor, border: `1px solid ${borderColor}` }}
     >
       {icon}
-      RISK: {normalized.toUpperCase()}
+      Risk: {normalized}
     </span>
   )
 }
@@ -481,8 +479,8 @@ function RiskBadge({ level }: { level: string }) {
 function DeviceInfoBadge({ info }: { info: string }) {
   if (!info) return null
   return (
-    <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-mono tracking-wider rounded-none border" style={{ backgroundColor: 'hsla(40, 100%, 45%, 0.05)', borderColor: 'hsl(40 50% 20%)', color: 'hsl(40 80% 45%)' }}>
-      <FiSmartphone className="w-3 h-3 flex-shrink-0" style={{ color: 'hsl(40 100% 45%)' }} />
+    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-sans rounded-full" style={{ backgroundColor: `${C.primary}12`, border: `1px solid ${C.primary}30`, color: C.primaryHover }}>
+      <FiSmartphone className="w-3 h-3 flex-shrink-0" />
       <span>{info}</span>
     </div>
   )
@@ -495,38 +493,38 @@ function DiagnosisCard({ diagnosis }: { diagnosis: string }) {
   const [expanded, setExpanded] = useState(false)
 
   return (
-    <div className="mt-2 border rounded-none" style={{ borderColor: 'hsl(40 50% 20%)', backgroundColor: 'hsla(40, 100%, 45%, 0.03)' }}>
+    <div className="mt-3 rounded-lg overflow-hidden" style={{ border: `1px solid ${C.agentBubbleBorder}`, borderLeft: `3px solid ${C.primary}` }}>
       <button
         onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center justify-between px-3 py-2 text-xs font-mono tracking-wider cursor-pointer"
-        style={{ color: 'hsl(40 100% 50%)', backgroundColor: 'transparent', border: 'none' }}
+        className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-sans font-medium cursor-pointer"
+        style={{ color: C.primaryHover, backgroundColor: `${C.primary}08`, border: 'none' }}
       >
-        <span className="flex items-center gap-1.5">
-          <FiCpu className="w-3 h-3" />
-          DIAGNOSTIC SUMMARY
+        <span className="flex items-center gap-2">
+          <FiCpu className="w-3.5 h-3.5" />
+          Diagnostic Summary
         </span>
-        {expanded ? <VscChevronUp className="w-3 h-3" /> : <VscChevronDown className="w-3 h-3" />}
+        {expanded ? <FiChevronUp className="w-3.5 h-3.5" /> : <FiChevronDown className="w-3.5 h-3.5" />}
       </button>
       {expanded && (
-        <div className="px-3 pb-2 text-xs font-mono tracking-wider leading-relaxed" style={{ color: 'hsl(40 70% 40%)', borderTop: '1px solid hsl(40 50% 20%)' }}>
-          <div className="pt-2">{diagnosis}</div>
+        <div className="px-4 pb-3 text-sm font-sans leading-relaxed" style={{ color: C.textSecondary, borderTop: `1px solid ${C.agentBubbleBorder}` }}>
+          <div className="pt-3">{diagnosis}</div>
         </div>
       )}
     </div>
   )
 }
 
-// ─── Chat Bubble ─────────────────────────────────────────────────────────────
+// ─── Chat Bubbles ─────────────────────────────────────────────────────────────
 
 function UserBubble({ content }: { content: string }) {
   return (
-    <div className="flex justify-end mb-3">
-      <div className="max-w-[75%] flex items-start gap-2">
-        <div className="px-3 py-2 rounded-none border" style={{ backgroundColor: 'hsla(40, 100%, 45%, 0.1)', borderColor: 'hsl(40 50% 20%)' }}>
-          <p className="text-xs font-mono tracking-wider leading-relaxed" style={{ color: 'hsl(40 90% 50%)' }}>{content}</p>
+    <div className="flex justify-end mb-4">
+      <div className="flex items-end gap-2.5 max-w-[85%] sm:max-w-[75%]">
+        <div className="px-4 py-3 rounded-lg rounded-br-sm" style={{ backgroundColor: C.userBubble }}>
+          <p className="text-sm font-sans leading-relaxed" style={{ color: C.userBubbleText }}>{content}</p>
         </div>
-        <div className="flex-shrink-0 w-6 h-6 flex items-center justify-center rounded-none border" style={{ borderColor: 'hsl(40 50% 20%)', backgroundColor: 'hsl(35 25% 10%)' }}>
-          <FiUser className="w-3 h-3" style={{ color: 'hsl(40 100% 45%)' }} />
+        <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: '#334155' }}>
+          <FiUser className="w-4 h-4" style={{ color: '#e2e8f0' }} />
         </div>
       </div>
     </div>
@@ -538,25 +536,25 @@ function AgentBubble({ message }: { message: ChatMessage }) {
   const displayText = data?.message || message.content
 
   return (
-    <div className="flex justify-start mb-4">
-      <div className="max-w-[80%] flex items-start gap-2">
-        <div className="flex-shrink-0 w-6 h-6 flex items-center justify-center rounded-none border" style={{ borderColor: 'hsl(40 50% 20%)', backgroundColor: 'hsl(35 25% 10%)' }}>
-          <VscTerminal className="w-3 h-3" style={{ color: 'hsl(40 100% 45%)' }} />
+    <div className="flex justify-start mb-5">
+      <div className="flex items-start gap-2.5 max-w-[92%] sm:max-w-[80%]">
+        <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center mt-0.5" style={{ backgroundColor: C.primary }}>
+          <FiZap className="w-4 h-4" style={{ color: '#ffffff' }} />
         </div>
         <div className="flex-1 min-w-0">
           {/* Metadata row */}
           {data && (data.risk_level !== 'N/A' || data.device_info) && (
-            <div className="flex flex-wrap items-center gap-2 mb-2">
+            <div className="flex flex-wrap items-center gap-2 mb-2.5">
               <RiskBadge level={data.risk_level} />
               <DeviceInfoBadge info={data.device_info} />
             </div>
           )}
 
           {/* Main message */}
-          <div className="px-3 py-2 rounded-none border" style={{ borderColor: 'hsl(40 50% 20%)', backgroundColor: 'hsl(30 18% 5%)' }}>
+          <div className="px-4 py-3 rounded-lg rounded-bl-sm" style={{ backgroundColor: C.agentBubble, border: `1px solid ${C.agentBubbleBorder}` }}>
             {message.error ? (
-              <div className="flex items-center gap-2 text-xs font-mono tracking-wider" style={{ color: 'hsl(0 80% 55%)' }}>
-                <VscWarning className="w-3 h-3 flex-shrink-0" />
+              <div className="flex items-center gap-2.5 text-sm font-sans" style={{ color: '#fca5a5' }}>
+                <FiAlertOctagon className="w-4 h-4 flex-shrink-0" style={{ color: C.danger }} />
                 <span>{displayText}</span>
               </div>
             ) : (
@@ -576,40 +574,24 @@ function AgentBubble({ message }: { message: ChatMessage }) {
 
 function TypingIndicator() {
   return (
-    <div className="flex justify-start mb-4">
-      <div className="flex items-start gap-2">
-        <div className="flex-shrink-0 w-6 h-6 flex items-center justify-center rounded-none border" style={{ borderColor: 'hsl(40 50% 20%)', backgroundColor: 'hsl(35 25% 10%)' }}>
-          <VscTerminal className="w-3 h-3 animate-pulse" style={{ color: 'hsl(40 100% 45%)' }} />
+    <div className="flex justify-start mb-5">
+      <div className="flex items-start gap-2.5">
+        <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: C.primary }}>
+          <FiZap className="w-4 h-4 animate-pulse" style={{ color: '#ffffff' }} />
         </div>
-        <div className="px-3 py-2 rounded-none border" style={{ borderColor: 'hsl(40 50% 20%)', backgroundColor: 'hsl(30 18% 5%)' }}>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono tracking-wider" style={{ color: 'hsl(40 60% 35%)' }}>
-              GSM-Tech Master is analyzing
+        <div className="px-4 py-3 rounded-lg rounded-bl-sm" style={{ backgroundColor: C.agentBubble, border: `1px solid ${C.agentBubbleBorder}` }}>
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-sans" style={{ color: C.textMuted }}>
+              Analyzing your device...
             </span>
             <span className="flex gap-1">
-              <span className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: 'hsl(40 100% 45%)', animationDelay: '0ms' }} />
-              <span className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: 'hsl(40 100% 45%)', animationDelay: '150ms' }} />
-              <span className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: 'hsl(40 100% 45%)', animationDelay: '300ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: C.primary, animationDelay: '0ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: C.primary, animationDelay: '150ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full animate-bounce" style={{ backgroundColor: C.primary, animationDelay: '300ms' }} />
             </span>
           </div>
         </div>
       </div>
-    </div>
-  )
-}
-
-// ─── Agent Status ────────────────────────────────────────────────────────────
-
-function AgentStatus({ isActive }: { isActive: boolean }) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <VscCircleFilled
-        className={`w-2 h-2 ${isActive ? 'animate-pulse' : ''}`}
-        style={{ color: isActive ? 'hsl(40 100% 50%)' : 'hsl(120 60% 40%)' }}
-      />
-      <span className="text-xs font-mono tracking-wider" style={{ color: 'hsl(40 60% 35%)' }}>
-        {isActive ? 'PROCESSING' : 'ONLINE'}
-      </span>
     </div>
   )
 }
@@ -630,16 +612,16 @@ class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center font-mono" style={{ backgroundColor: 'hsl(30 20% 3%)', color: 'hsl(40 100% 50%)' }}>
+        <div className="min-h-screen flex items-center justify-center font-sans" style={{ backgroundColor: C.bg, color: C.textPrimary }}>
           <div className="text-center p-8 max-w-md">
-            <h2 className="text-sm font-bold mb-2 tracking-wider uppercase">// SYSTEM ERROR</h2>
-            <p className="text-xs mb-4 tracking-wider" style={{ color: 'hsl(40 60% 35%)' }}>{this.state.error}</p>
+            <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
+            <p className="text-sm mb-4" style={{ color: C.textMuted }}>{this.state.error}</p>
             <button
               onClick={() => this.setState({ hasError: false, error: '' })}
-              className="px-4 py-2 text-xs font-mono tracking-wider rounded-none border cursor-pointer"
-              style={{ backgroundColor: 'hsl(40 100% 45%)', color: 'hsl(30 20% 3%)', borderColor: 'hsl(40 100% 45%)' }}
+              className="px-4 py-2 text-sm font-sans rounded-lg cursor-pointer"
+              style={{ backgroundColor: C.primary, color: '#ffffff', border: 'none' }}
             >
-              RETRY
+              Try again
             </button>
           </div>
         </div>
@@ -655,16 +637,26 @@ export default function Page() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
-  const [sampleMode, setSampleMode] = useState(false)
-  const [sessionId, setSessionId] = useState('')
   const [activeAgentId, setActiveAgentId] = useState<string | null>(null)
   const [agentInfoExpanded, setAgentInfoExpanded] = useState(false)
+  const [sampleMode, setSampleMode] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
-  // Generate session ID on mount
+  // ─── Session Memory (FIX 1) ──────────────────────────────────────────────
+  const sessionIdRef = useRef<string | undefined>(undefined)
+  const userIdRef = useRef<string>('')
+
+  // On mount: get or create stable user_id from localStorage
   useEffect(() => {
-    setSessionId(`gsm-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`)
+    const stored = localStorage.getItem('gsm_user_id')
+    if (stored) {
+      userIdRef.current = stored
+    } else {
+      const newId = crypto.randomUUID()
+      localStorage.setItem('gsm_user_id', newId)
+      userIdRef.current = newId
+    }
   }, [])
 
   // Welcome message on mount
@@ -723,6 +715,25 @@ export default function Page() {
     scrollToBottom()
   }, [messages, loading, scrollToBottom])
 
+  // New chat handler
+  const handleNewChat = () => {
+    sessionIdRef.current = undefined
+    setSampleMode(false)
+    const welcomeMsg: ChatMessage = {
+      id: 'welcome',
+      role: 'agent',
+      content: WELCOME_MESSAGE,
+      agentData: {
+        message: WELCOME_MESSAGE,
+        diagnosis: '',
+        risk_level: 'N/A',
+        device_info: '',
+      },
+    }
+    setMessages([welcomeMsg])
+    setInput('')
+  }
+
   // Send message
   const handleSend = async () => {
     const trimmed = input.trim()
@@ -739,10 +750,26 @@ export default function Page() {
     setLoading(true)
     setActiveAgentId(AGENT_ID)
 
+    // Reset textarea height
+    if (inputRef.current) {
+      inputRef.current.style.height = '44px'
+    }
+
     try {
-      const result = await callAIAgent(trimmed, AGENT_ID, { session_id: sessionId })
+      const result = await callAIAgent(trimmed, AGENT_ID, {
+        user_id: userIdRef.current,
+        session_id: sessionIdRef.current, // undefined on first call, server-returned after
+      })
 
       if (result.success) {
+        // Capture server session for continuity (FIX 1)
+        if (result.session_id) {
+          sessionIdRef.current = result.session_id
+        }
+        if (result.user_id) {
+          userIdRef.current = result.user_id
+        }
+
         const agentData = extractAgentData(result?.response?.result as Record<string, unknown> | undefined)
 
         // If message is empty, try to get text from response.message
@@ -796,42 +823,74 @@ export default function Page() {
 
   return (
     <ErrorBoundary>
-      <div style={THEME_VARS} className="min-h-screen flex flex-col font-mono" data-theme="terminal-amber">
+      <div className="min-h-screen flex flex-col font-sans" style={{ backgroundColor: C.bg, color: C.textPrimary }}>
         {/* ─── Header ────────────────────────────────────────────────── */}
         <header
-          className="flex-shrink-0 border-b px-4 py-2.5 flex items-center justify-between"
-          style={{ backgroundColor: 'hsl(30 18% 5%)', borderColor: 'hsl(40 50% 20%)' }}
+          className="flex-shrink-0 px-4 sm:px-6 py-3 flex items-center justify-between shadow-lg"
+          style={{
+            backgroundColor: `${C.surface}e6`,
+            borderBottom: `1px solid ${C.border}`,
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+          }}
         >
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <VscTerminal className="w-5 h-5" style={{ color: 'hsl(40 100% 50%)' }} />
-              <span className="text-sm font-bold tracking-wider uppercase" style={{ color: 'hsl(40 100% 50%)' }}>
-                GSM-Tech Master
-              </span>
+            <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ backgroundColor: C.primary, boxShadow: `0 0 20px ${C.primary}40` }}>
+              <FiZap className="w-4.5 h-4.5" style={{ color: '#ffffff' }} />
             </div>
-            <span className="text-xs tracking-wider hidden sm:inline" style={{ color: 'hsl(40 60% 35%)' }}>
-              // Mobile Software Repair Terminal
-            </span>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-base font-semibold" style={{ color: C.textPrimary }}>
+                  GSM-Tech Master
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: activeAgentId ? C.primary : C.success, boxShadow: activeAgentId ? `0 0 8px ${C.primary}` : `0 0 8px ${C.success}60` }} />
+                  <span className="text-xs" style={{ color: C.textMuted }}>
+                    {activeAgentId ? 'Processing' : 'Online'}
+                  </span>
+                </span>
+              </div>
+              <p className="text-xs hidden sm:block" style={{ color: C.textMuted }}>
+                Mobile Software Repair Specialist
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <AgentStatus isActive={loading} />
+          <div className="flex items-center gap-2">
+            {/* Sample Data Toggle */}
+            <button
+              onClick={() => setSampleMode(!sampleMode)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-sans rounded-lg transition-colors cursor-pointer"
+              style={{
+                backgroundColor: sampleMode ? `${C.primary}20` : 'transparent',
+                color: sampleMode ? C.primaryHover : C.textMuted,
+                border: `1px solid ${sampleMode ? C.primary + '50' : C.border}`,
+              }}
+            >
+              <FiActivity className="w-3 h-3" />
+              <span className="hidden sm:inline">Sample</span>
+            </button>
 
-            <div className="flex items-center gap-2">
-              <label className="text-xs font-mono tracking-wider cursor-pointer" style={{ color: 'hsl(40 60% 35%)' }}>
-                Sample Data
-              </label>
-              <Switch
-                checked={sampleMode}
-                onCheckedChange={setSampleMode}
-              />
-            </div>
+            {/* New Chat Button */}
+            <button
+              onClick={handleNewChat}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-sans rounded-lg transition-colors cursor-pointer"
+              style={{
+                backgroundColor: 'transparent',
+                color: C.textMuted,
+                border: `1px solid ${C.border}`,
+              }}
+              title="New chat"
+            >
+              <FiRefreshCw className="w-3 h-3" />
+              <span className="hidden sm:inline">New Chat</span>
+            </button>
           </div>
         </header>
 
         {/* ─── Chat Area ─────────────────────────────────────────────── */}
-        <div className="flex-1 overflow-y-auto" style={{ backgroundColor: 'hsl(30 20% 3%)' }}>
-          <div className="max-w-3xl mx-auto px-4 py-4">
+        <div className="flex-1 overflow-y-auto" style={{ backgroundColor: C.bg }}>
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6">
             {messages.map(msg =>
               msg.role === 'user' ? (
                 <UserBubble key={msg.id} content={msg.content} />
@@ -847,48 +906,44 @@ export default function Page() {
         </div>
 
         {/* ─── Quick Actions ─────────────────────────────────────────── */}
-        <div className="flex-shrink-0 border-t px-4 py-2" style={{ backgroundColor: 'hsl(30 18% 5%)', borderColor: 'hsl(40 50% 20%)' }}>
-          <div className="max-w-3xl mx-auto">
-            <ScrollArea className="w-full">
-              <div className="flex items-center gap-2 pb-1">
-                <span className="text-xs tracking-wider flex-shrink-0" style={{ color: 'hsl(40 60% 35%)' }}>
-                  {'> '}QUICK:
-                </span>
-                {QUICK_ACTIONS.map((action, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleQuickAction(action.message)}
-                    disabled={loading}
-                    className="flex-shrink-0 px-2 py-1 text-xs font-mono tracking-wider border rounded-none transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    style={{
-                      backgroundColor: 'hsl(35 25% 10%)',
-                      borderColor: 'hsl(40 50% 20%)',
-                      color: 'hsl(40 90% 55%)',
-                    }}
-                    onMouseEnter={e => {
-                      e.currentTarget.style.backgroundColor = 'hsl(40 100% 45%)'
-                      e.currentTarget.style.color = 'hsl(30 20% 3%)'
-                    }}
-                    onMouseLeave={e => {
-                      e.currentTarget.style.backgroundColor = 'hsl(35 25% 10%)'
-                      e.currentTarget.style.color = 'hsl(40 90% 55%)'
-                    }}
-                  >
-                    {action.label}
-                  </button>
-                ))}
-              </div>
-            </ScrollArea>
+        <div className="flex-shrink-0 px-4 sm:px-6 py-2.5" style={{ backgroundColor: C.surface, borderTop: `1px solid ${C.border}` }}>
+          <div className="max-w-4xl mx-auto">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              {QUICK_ACTIONS.map((action, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleQuickAction(action.message)}
+                  disabled={loading}
+                  className="flex-shrink-0 px-3 py-1.5 text-xs font-sans rounded-full transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  style={{
+                    backgroundColor: 'transparent',
+                    border: `1px solid ${C.agentBubbleBorder}`,
+                    color: C.textSecondary,
+                  }}
+                  onMouseEnter={e => {
+                    if (!loading) {
+                      e.currentTarget.style.borderColor = C.primary
+                      e.currentTarget.style.color = C.primaryHover
+                      e.currentTarget.style.backgroundColor = `${C.primary}10`
+                    }
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.borderColor = C.agentBubbleBorder
+                    e.currentTarget.style.color = C.textSecondary
+                    e.currentTarget.style.backgroundColor = 'transparent'
+                  }}
+                >
+                  {action.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {/* ─── Input Bar ─────────────────────────────────────────────── */}
-        <div className="flex-shrink-0 border-t px-4 py-3" style={{ backgroundColor: 'hsl(30 18% 5%)', borderColor: 'hsl(40 50% 20%)' }}>
-          <div className="max-w-3xl mx-auto flex items-end gap-2">
+        <div className="flex-shrink-0 px-4 sm:px-6 py-3" style={{ backgroundColor: C.surface, borderTop: `1px solid ${C.border}` }}>
+          <div className="max-w-4xl mx-auto flex items-end gap-3">
             <div className="flex-1 relative">
-              <span className="absolute left-3 top-2.5 text-xs font-mono tracking-wider" style={{ color: 'hsl(40 100% 45%)' }}>
-                {'>_'}
-              </span>
               <textarea
                 ref={inputRef}
                 value={input}
@@ -897,71 +952,80 @@ export default function Page() {
                 placeholder="Describe your device issue..."
                 disabled={loading}
                 rows={1}
-                className="w-full pl-10 pr-3 py-2 text-xs font-mono tracking-wider rounded-none border resize-none focus:outline-none focus:ring-1 disabled:opacity-50"
+                className="w-full px-4 py-3 text-sm font-sans rounded-xl resize-none focus:outline-none transition-colors disabled:opacity-50"
                 style={{
-                  backgroundColor: 'hsl(35 30% 15%)',
-                  borderColor: 'hsl(40 50% 20%)',
-                  color: 'hsl(40 90% 55%)',
-                  caretColor: 'hsl(40 100% 50%)',
-                  minHeight: '36px',
-                  maxHeight: '120px',
+                  backgroundColor: C.inputBg,
+                  border: `1px solid ${C.inputBorder}`,
+                  color: C.textPrimary,
+                  caretColor: C.primary,
+                  minHeight: '44px',
+                  maxHeight: '140px',
+                }}
+                onFocus={e => {
+                  e.currentTarget.style.borderColor = C.inputFocus
+                  e.currentTarget.style.boxShadow = `0 0 0 2px ${C.primary}25`
+                }}
+                onBlur={e => {
+                  e.currentTarget.style.borderColor = C.inputBorder
+                  e.currentTarget.style.boxShadow = 'none'
                 }}
                 onInput={e => {
                   const target = e.target as HTMLTextAreaElement
-                  target.style.height = '36px'
-                  target.style.height = `${Math.min(target.scrollHeight, 120)}px`
+                  target.style.height = '44px'
+                  target.style.height = `${Math.min(target.scrollHeight, 140)}px`
                 }}
               />
             </div>
             <button
               onClick={handleSend}
               disabled={!input.trim() || loading}
-              className="flex-shrink-0 px-3 py-2 text-xs font-mono tracking-wider rounded-none border transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+              className="flex-shrink-0 w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
               style={{
-                backgroundColor: input.trim() && !loading ? 'hsl(40 100% 45%)' : 'hsl(35 25% 10%)',
-                borderColor: 'hsl(40 50% 20%)',
-                color: input.trim() && !loading ? 'hsl(30 20% 3%)' : 'hsl(40 60% 35%)',
+                backgroundColor: input.trim() && !loading ? C.primary : C.surfaceElevated,
+                border: 'none',
+                color: input.trim() && !loading ? '#ffffff' : C.textMuted,
+                boxShadow: input.trim() && !loading ? `0 0 16px ${C.primary}40` : 'none',
               }}
             >
               {loading ? (
-                <VscLoading className="w-4 h-4 animate-spin" />
+                <FiLoader className="w-5 h-5 animate-spin" />
               ) : (
-                <VscSend className="w-4 h-4" />
+                <FiSend className="w-5 h-5" />
               )}
             </button>
           </div>
         </div>
 
         {/* ─── Agent Info Footer ──────────────────────────────────────── */}
-        <div className="flex-shrink-0 border-t" style={{ backgroundColor: 'hsl(30 18% 5%)', borderColor: 'hsl(40 50% 20%)' }}>
+        <div className="flex-shrink-0" style={{ backgroundColor: C.surface, borderTop: `1px solid ${C.border}` }}>
           <button
             onClick={() => setAgentInfoExpanded(!agentInfoExpanded)}
-            className="w-full flex items-center justify-between px-4 py-1.5 text-xs font-mono tracking-wider cursor-pointer"
-            style={{ backgroundColor: 'transparent', border: 'none', color: 'hsl(40 60% 35%)' }}
+            className="w-full flex items-center justify-between px-4 sm:px-6 py-2 text-xs font-sans cursor-pointer"
+            style={{ backgroundColor: 'transparent', border: 'none', color: C.textMuted }}
           >
             <span className="flex items-center gap-1.5">
-              <FiActivity className="w-3 h-3" />
-              SYSTEM INFO
+              <FiMessageCircle className="w-3 h-3" />
+              Agent Info
             </span>
-            {agentInfoExpanded ? <VscChevronDown className="w-3 h-3" /> : <VscChevronUp className="w-3 h-3" />}
+            {agentInfoExpanded ? <FiChevronDown className="w-3 h-3" /> : <FiChevronUp className="w-3 h-3" />}
           </button>
           {agentInfoExpanded && (
-            <div className="px-4 pb-2 border-t" style={{ borderColor: 'hsl(40 50% 20%)' }}>
-              <div className="flex items-center gap-3 pt-2">
+            <div className="px-4 sm:px-6 pb-3" style={{ borderTop: `1px solid ${C.border}` }}>
+              <div className="flex flex-wrap items-center gap-3 pt-2.5">
                 <div className="flex items-center gap-1.5">
-                  <VscCircleFilled className="w-2 h-2" style={{ color: activeAgentId ? 'hsl(40 100% 50%)' : 'hsl(120 60% 40%)' }} />
-                  <span className="text-xs font-mono tracking-wider" style={{ color: 'hsl(40 80% 45%)' }}>
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: activeAgentId ? C.primary : C.success }} />
+                  <span className="text-xs font-sans font-medium" style={{ color: C.textSecondary }}>
                     {AGENT_NAME}
                   </span>
                 </div>
-                <Badge variant="outline" className="text-xs font-mono tracking-wider rounded-none px-1.5 py-0" style={{ borderColor: 'hsl(40 50% 20%)', color: 'hsl(40 60% 35%)' }}>
+                <span className="text-xs font-sans px-2 py-0.5 rounded-full" style={{ backgroundColor: `${C.primary}15`, color: C.primaryHover, border: `1px solid ${C.primary}30` }}>
                   JSON Agent
-                </Badge>
-                <span className="text-xs font-mono tracking-wider" style={{ color: 'hsl(40 40% 30%)' }}>
+                </span>
+                <span className="text-xs font-sans" style={{ color: C.textMuted }}>
                   ID: {AGENT_ID.slice(0, 8)}...
                 </span>
               </div>
-              <p className="mt-1 text-xs font-mono tracking-wider" style={{ color: 'hsl(40 40% 30%)' }}>
+              <p className="mt-1.5 text-xs font-sans leading-relaxed" style={{ color: C.textMuted }}>
                 Expert mobile software repair specialist. Diagnostics, firmware flashing, FRP bypass, IMEI restoration, and device unlocking.
               </p>
             </div>
