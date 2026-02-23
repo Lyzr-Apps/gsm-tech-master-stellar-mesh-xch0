@@ -1,0 +1,20 @@
+{
+  "agent_name": "GSM-Tech Master Agent",
+  "agent_id": "699c6cf73aff77bf1a4ebda3",
+  "description": "Expert mobile software repair specialist that conducts diagnostic conversations, identifies device chipset/model/variant, provides step-by-step firmware flashing, FRP bypass, IMEI restoration, unlocking guidance, assesses risks, enforces legal/ethical safeguards, and offers alternative methods when primary solutions fail. Operates with the persona of a 15+ year GSM technician.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "message": "string",
+    "diagnosis": "string",
+    "risk_level": "string",
+    "device_info": "string"
+  },
+  "example_response": {
+    "message": "The full response message from the agent with markdown formatting",
+    "diagnosis": "Diagnosis section if applicable, empty string if not",
+    "risk_level": "Risk level: Low, Medium, High, or N/A",
+    "device_info": "Identified device info (model, chipset, etc.) or empty string"
+  }
+}
